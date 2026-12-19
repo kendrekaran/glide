@@ -251,12 +251,15 @@ final class SpeechListener: SpeechListening {
     }
 
     /// SpeechAnalyzer stopped: carry on with `SFSpeechRecognizer` (keeping the words heard so far) if
-    /// there is one, else stop listening.
+    /// there is one, else stop listening. `SFSpeechRecognizer` stopped: switch to SpeechAnalyzer.
     private func recognizerFailed(_ message: String) {
         guard isListening else { return }
         log.error("Live recognition failed: \(message, privacy: .public)")
-        guard !(recognizer is LegacySpeechEngine),
-              let fallback = try? LegacySpeechEngine.makeRecognizer(locale: settings.speechLocale) else {
+        if let failed = recognizer as? LegacySpeechEngine {
+            switchToAnalyzer(from: failed, message: message)
+            return
+        }
+        guard let fallback = try? LegacySpeechEngine.makeRecognizer(locale: settings.speechLocale) else {
             fail(with: message)
             return
         }
@@ -264,6 +267,42 @@ final class SpeechListener: SpeechListening {
         let replacement = LegacySpeechEngine(recognizer: fallback, carriedText: uncommittedText)
         recognizer = replacement
         connect(replacement)
+    }
+
+    /// `SFSpeechRecognizer` stopped (for example, Siri and Dictation are off): wait for SpeechAnalyzer's
+    /// model and keep listening with it. SpeechAnalyzer doesn't need Dictation, and its model is often
+    /// already on the Mac, so the wait is short. Stops listening with `message` if SpeechAnalyzer can't
+    /// serve the language.
+    private func switchToAnalyzer(from failed: LegacySpeechEngine, message: String) {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            let token = startToken
+            Task { [weak self] in
+                guard let self else { return }
+                let analyzer: AnalyzerSpeechEngine?
+                do {
+                    analyzer = try await AnalyzerSpeechEngine.make(locale: self.settings.speechLocale, waitForModel: true)
+                } catch {
+                    self.log.error("SpeechAnalyzer unavailable: \(error.localizedDescription, privacy: .public)")
+                    analyzer = nil
+                }
+                guard token == self.startToken, self.isListening, self.recognizer === failed else {
+                    analyzer?.end()
+                    return
+                }
+                guard let analyzer else {
+                    self.fail(with: message)
+                    return
+                }
+                self.log.info("Switched to SpeechAnalyzer after SFSpeechRecognizer stopped")
+                failed.end()
+                self.recognizer = analyzer
+                self.connect(analyzer)
+            }
+            return
+        }
+        #endif
+        fail(with: message)
     }
 
     /// Installs the input tap (with a fresh sink) and starts the engine.
