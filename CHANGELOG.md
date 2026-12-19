@@ -66,6 +66,7 @@ All notable changes to Glide are listed here. The format follows [Keep a Changel
 - `set` could press ⌘A and type into a whole document or page when its click missed the field. It now refuses targets that can't take text and checks the focus before selecting.
 - Opening a URL in the current tab could type it into a web page's field. It is now typed only when the address bar has the focus, and opens a new tab otherwise.
 - The default Gemini preset paid for a rejected request on its first turn.
+- With Siri and Dictation turned off on macOS 26, voice stopped the first time you used it, with "Speech recognition stopped: Siri and Dictation are disabled". Glide now switches to Apple's newer speech engine, SpeechAnalyzer, which doesn't need Dictation, and keeps listening.
 
 ## 0.1.0 - 2026-12-15
 
