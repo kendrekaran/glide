@@ -329,6 +329,41 @@ public enum VoiceModelState: Equatable, Sendable {
     }
 }
 
+/// Apple's engines that turn speech into text while you talk, in the order Glide prefers them.
+public enum SpeechEngine: CaseIterable, Equatable, Sendable {
+    /// SpeechAnalyzer, on macOS 26 and later. Works with Siri and Dictation off.
+    case analyzer
+    /// `SFSpeechRecognizer`. Needs Siri or Dictation on.
+    case legacy
+}
+
+/// What to do when the speech engine stops while listening: use another engine, or stop. An engine that
+/// stopped isn't used again until listening starts over, so engines can't keep handing off to each other.
+public enum SpeechEngineSwitch {
+    public enum Next: Equatable, Sendable {
+        case use(SpeechEngine)
+        /// Stop listening and show this message.
+        case stop(String)
+    }
+
+    /// The first engine Glide prefers that works here and hasn't stopped. When none is left, stop with the
+    /// reason of the engine Glide prefers most, since it says the most about what went wrong.
+    /// - Parameters:
+    ///   - engine: The engine that just stopped.
+    ///   - reason: Why it stopped.
+    ///   - stoppedBefore: Why other engines stopped since listening started.
+    ///   - available: The engines that work here.
+    public static func next(after engine: SpeechEngine, stoppedWith reason: String,
+                            stoppedBefore: [SpeechEngine: String], available: Set<SpeechEngine>) -> Next {
+        var stopped = stoppedBefore
+        stopped[engine] = reason
+        if let next = SpeechEngine.allCases.first(where: { available.contains($0) && stopped[$0] == nil }) {
+            return .use(next)
+        }
+        return .stop(SpeechEngine.allCases.lazy.compactMap { stopped[$0] }.first ?? reason)
+    }
+}
+
 /// Runs `operation` and returns its result, or nil if it hasn't finished after `timeout`. The operation is
 /// not waited for after the timeout (work that ignores cancellation, like a Core ML prediction, runs on).
 public func firstResult<T: Sendable>(within timeout: Duration,
