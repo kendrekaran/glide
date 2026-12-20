@@ -4,7 +4,7 @@ Glide is an open-source macOS menu-bar app that lets an AI model operate your Ma
 
 You choose the model. Glide works with your Claude subscription through the local Claude Code CLI, with OpenCode's free models (no key at all), with an API key from DeepSeek, Kimi (Moonshot), MiniMax, OpenRouter, Anthropic, OpenAI, Google Gemini or Groq, with any Anthropic- or OpenAI-compatible endpoint, or fully offline with Ollama or LM Studio.
 
-There is no Glide server and no Glide account. Your instructions and what Glide reads from the screen go straight from your Mac to the provider you picked, or nowhere at all if you run a local model.
+There is no Glide server and no Glide account. Your instructions and what Glide reads from the screen go straight from your Mac to the provider you picked, or stay on your Mac when you use a local model. Optional [voice app name review](#reviewing-app-names) has its own provider.
 
 Glide was inspired by OpenAI's Skydive and covers the same ground: voice or text in, actions out, drawings on screen, and the ability to interrupt and steer at any moment. It is not affiliated with OpenAI, Anthropic or any model provider.
 
@@ -207,9 +207,21 @@ Drawings accept a color name or hex value at the end: `circle #4 "here" red`.
 - **Run simple requests instantly**: "open Safari", "go to github.com", "new tab", "undo", "scroll down", "page down" and similar requests run at once, without asking the model; "again" or "more" shortly after an instant scroll repeats it. Shortcuts that mean different things in different apps only run instantly where they mean what you asked: "reload", "go back" and "go forward" in browsers, tab shortcuts in browsers, Finder and the terminals. Anything else, anything longer, or an `open` that fails, goes to the model as usual. On by default.
 - **App notes**: short tips about common apps (⌘L in browsers, ⇧⌘G in Finder, Return sends in Slack) are added to what the model sees. Add your own, or hide a built-in one with an empty string, in `~/Library/Application Support/Glide/AppNotes.json`, keyed by bundle id: `{"com.apple.Safari": "I keep work tabs pinned on the left"}`. Read at launch.
 
+### Reviewing app names
+
+When speech recognition keeps getting an app name wrong, enable **Settings → App names in voice commands** and choose a provider and model for review. It can be different from the one that controls your Mac. This feature is off by default.
+
+1. In **App names**, enter one spelling pair per line, such as `fig ma → Figma` or `slack app → Slack`. The left side is what Glide heard.
+2. Try `Open fig ma` in **Sample phrase**. Expand **Preview what will be sent** to inspect the prompt.
+3. Click **Test without opening**. The model can choose the original phrase or the suggested spelling. The test never runs a command.
+
+Glide checks only direct English and Japanese app launch requests with a matching pair. It leaves typed input alone. Review can delay the command and any speech queued behind it. If the review session times out after 12 seconds or returns an invalid choice, Glide uses the original transcript. While the model checks an app name, use **Stop**, choose **Stop Task** from the menu or press Escape twice to discard pending commands. If the microphone is still listening, saying “stop” also cancels the pending review locally.
+
+![App name settings with two example spelling pairs and both optional context switches off](docs/voice-app-names.png)
+
 ## Privacy
 
-Glide has no server. What it sends, and where, depends only on the provider you select.
+**Voice app name review** adds a separate model request for each match and each test. It sends the original phrase, the proposed correction and any review instructions. You can also include Apple's alternate transcript and the name of the frontmost app. Both options start off. The reviewer receives no audio, screenshots or chat history. The provider's charges and data policy apply even if your main model runs locally. Keys and server addresses are shared per provider. To stay local, use local models for both steps or leave review off with a local main model.
 
 **What is sent with each step:**
 

@@ -81,11 +81,13 @@ struct UIProviderSetup: View {
     @ObservedObject var keys: APIKeyStore
     @ObservedObject var state: UIProviderSetupState
     var compact = false
+    var correction = false
 
     @FocusState private var baseURLFocused: Bool
 
     private var currentModel: String {
-        settings.apiPreset?.id == preset.id ? ModelChoice.apiModel(for: settings.model) : settings.lastModel(for: preset)
+        if correction { return ModelChoice.apiModel(for: settings.correction.model) }
+        return settings.apiPreset?.id == preset.id ? ModelChoice.apiModel(for: settings.model) : settings.lastModel(for: preset)
     }
 
     private var hasKey: Bool { keys.hasKey(for: preset.id) }
@@ -96,7 +98,9 @@ struct UIProviderSetup: View {
     private var showsKeyField: Bool { !preset.isLocal || requiresKey || hasKey }
 
     var body: some View {
-        Group {
+        if correction {
+            modelRows
+        } else {
             if !preset.setupNote.isEmpty {
                 Text(preset.setupNote)
                     .font(.system(size: 11.5))
@@ -306,7 +310,8 @@ struct UIProviderSetup: View {
     private func selectModel(_ name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        settings.model = ModelChoice.apiID(preset: preset, model: trimmed)
+        let id = ModelChoice.apiID(preset: preset, model: trimmed)
+        if correction { settings.correction.model = id } else { settings.model = id }
         state.clearTestResult()
     }
 
@@ -321,19 +326,19 @@ struct UIProviderSetup: View {
     }
 
     private func refreshModels() {
-        commitBaseURL()
+        if !correction { commitBaseURL() }
         let config = settings.apiModelConfig(for: ModelChoice.apiID(preset: preset, model: currentModel),
                                              apiKey: keys.key(for: preset.id))
         guard let config else { return }
         state.refreshModels(config, modelsURL: preset.modelsURL) { names in
             // A local server with no model chosen yet: take the first one it serves.
-            if currentModel.isEmpty, let first = names.first { selectModel(first) }
+            if !correction, currentModel.isEmpty, let first = names.first { selectModel(first) }
         }
     }
 
     /// Local servers are free and fast to ask, so their list loads as soon as they are shown.
     private func autoRefreshIfLocal() {
-        guard preset.isLocal, state.fetchedModels.isEmpty, !state.refreshing, state.listError == nil else { return }
+        guard !correction, preset.isLocal, state.fetchedModels.isEmpty, !state.refreshing, state.listError == nil else { return }
         refreshModels()
     }
 

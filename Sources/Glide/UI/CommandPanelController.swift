@@ -372,6 +372,10 @@ final class CommandPanelController: PanelPresenting {
         meter.update(level)
     }
 
+    func setVoiceReview(_ label: String?) {
+        model.reviewLabel = label
+    }
+
     func setLiveTranscript(_ text: String?) {
         let value = text.flatMap { $0.isEmpty ? nil : $0 }
         if model.liveTranscript != value { model.liveTranscript = value }
@@ -612,7 +616,7 @@ final class CommandPanelController: PanelPresenting {
     private func handleEscape() {
         let result = escapeArming.handlePress(at: ProcessInfo.processInfo.systemUptime,
                                               confirming: confirmContinuation != nil,
-                                              busy: model.phase.isBusy,
+                                              busy: model.canStop,
                                               hasInput: !model.input.isEmpty,
                                               showsError: model.surface == .error)
         if result.declineConfirmation {

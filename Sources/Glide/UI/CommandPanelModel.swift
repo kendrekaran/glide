@@ -252,6 +252,8 @@ final class CommandPanelModel: ObservableObject {
     @Published var phase: AgentPhase = .idle { didSet { refreshSurface() } }
     @Published var isListening = false { didSet { refreshSurface() } }
     @Published var liveTranscript: String?
+    @Published var reviewLabel: String? { didSet { refreshSurface() } }
+    var canStop: Bool { phase.isBusy || reviewLabel != nil }
     @Published private(set) var messages: [Message] = [] { didSet { refreshSurface() } }
     @Published var activity: String?
     /// The pending confirmation question, if any.
@@ -385,6 +387,7 @@ final class CommandPanelModel: ObservableObject {
         case .finished:
             return (outcome == .stopped ? "Stopped" : "Done", true)
         default:
+            if let reviewLabel, !phase.isBusy { return ("Checking app name with \(reviewLabel)…", false) }
             if phase == .paused { return ("Paused while you use the mouse", false) }
             if let activity = displayActivity { return (activity, true) }
             return (phase == .starting ? "Starting…" : "Thinking…", false)
@@ -417,8 +420,8 @@ final class CommandPanelModel: ObservableObject {
         let next = CommandBarSurface.resolve(.init(
             confirming: confirmation != nil,
             listening: isListening,
-            settling: settlingTranscript != nil,
-            busy: phase.isBusy,
+            settling: settlingTranscript != nil && reviewLabel == nil,
+            busy: canStop,
             panelIsKey: panelIsKey,
             hasInput: !input.isEmpty,
             newestIsError: messages.last?.role == .error,

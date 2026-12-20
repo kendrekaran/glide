@@ -233,6 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Every stop (the bar's Stop, Esc twice anywhere, the menu's Stop Task) goes through here. The bar stays open.
     private func stopTask() {
+        speech.cancelPendingDeliveries()
         panel.noteStopRequested()
         agent.stop()
     }
@@ -244,6 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func newConversation() {
+        speech.cancelPendingDeliveries()
         agent.newConversation()
         overlay.clearAnnotations()
         overlay.hideAgentCursor()
@@ -432,7 +434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func agentPhaseChanged(_ phase: AgentPhase) {
         activity.agentActive = phase.isBusy
-        statusItem?.setBusy(phase.isBusy)
+        statusItem?.setBusy(phase.isBusy || speech.reviewLabel != nil)
         overlay.setWorking(phase.isBusy && phase != .paused)
         switch phase {
         case .idle:
@@ -466,6 +468,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Voice
 
     private func wireSpeech() {
+        speech.onStopRequested = { [weak self] in self?.stopTask() }
+        speech.onReviewChanged = { [weak self] label in
+            guard let self else { return }
+            self.panel.setVoiceReview(label)
+            self.statusItem?.setBusy(self.agent.phase.isBusy || label != nil)
+        }
         speech.onPartial = { [weak self] text in
             self?.panel.setLiveTranscript(text.isEmpty ? nil : text)
         }
@@ -529,7 +537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.agent.userResumed()
         }
         activity.onDoubleEscape = { [weak self] in
-            guard let self, self.agent.phase.isBusy else { return }
+            guard let self, self.agent.phase.isBusy || self.speech.hasPendingDelivery else { return }
             self.stopTask()
         }
         activity.start()
@@ -839,6 +847,7 @@ extension AppDelegate: PanelDelegate {
     func panelSubmitted(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        if settings.correction.enabled && speech.hasPendingDelivery { speech.cancelPendingDeliveries() }
         submitToAgent(trimmed, source: .typed)
     }
 

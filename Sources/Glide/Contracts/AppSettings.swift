@@ -198,6 +198,9 @@ final class AppSettings: ObservableObject {
     /// Who writes the text of a spoken instruction: Cohere Transcribe on this Mac (Apple's text as the
     /// fallback) or Apple's speech recognition alone.
     @Published var voiceAccuracy: VoiceAccuracy { didSet { defaults.set(voiceAccuracy.rawValue, forKey: Keys.voiceAccuracy) } }
+    @Published var correction: CorrectionSettings {
+        didSet { defaults.set(try? JSONEncoder().encode(correction), forKey: Keys.correction) }
+    }
     @Published var speakReplies: Bool { didSet { defaults.set(speakReplies, forKey: Keys.speak) } }
     @Published var hotKey: HotKeyPreset { didSet { defaults.set(hotKey.rawValue, forKey: Keys.hotKey) } }
     /// Keep drawings on screen after a task finishes (until `clear` or a new task).
@@ -227,6 +230,8 @@ final class AppSettings: ObservableObject {
         let pause = defaults.double(forKey: Keys.voicePause)
         voiceCommitPause = pause > 0 ? pause : 0.7
         voiceAccuracy = VoiceAccuracy(rawValue: defaults.string(forKey: Keys.voiceAccuracy) ?? "") ?? .best
+        correction = defaults.data(forKey: Keys.correction)
+            .flatMap { try? JSONDecoder().decode(CorrectionSettings.self, from: $0) } ?? CorrectionSettings()
         speakReplies = defaults.bool(forKey: Keys.speak)
         hotKey = HotKeyPreset(rawValue: defaults.string(forKey: Keys.hotKey) ?? "") ?? .controlOptionSpace
         keepAnnotations = defaults.object(forKey: Keys.keepAnnotations) as? Bool ?? true
@@ -403,6 +408,7 @@ final class AppSettings: ObservableObject {
         static let voiceLocale = "voiceLocale"
         static let voicePause = "voiceCommitPause"
         static let voiceAccuracy = "voiceAccuracy"
+        static let correction = "voiceAppNameReview"
         static let speak = "speakReplies"
         static let hotKey = "hotKey"
         static let keepAnnotations = "keepAnnotations"

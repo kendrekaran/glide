@@ -286,10 +286,10 @@ private struct CommandBarStatusRow: View {
             }
             .allowsHitTesting(false)
         } trailing: {
-            if model.phase.isBusy {
+            if model.canStop {
                 HStack(spacing: CommandPanelView.controlGap) {
-                    CommandBarElapsed(startedAt: model.taskStartedAt, escapeArmed: model.escapeArmed,
-                                      tooltip: model.latencyText)
+                    CommandBarElapsed(startedAt: model.phase.isBusy ? model.taskStartedAt : nil,
+                                      escapeArmed: model.escapeArmed, tooltip: model.phase.isBusy ? model.latencyText : nil)
                     CommandBarStopButton { model.onStop() }
                 }
             }

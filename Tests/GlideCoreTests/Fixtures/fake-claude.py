@@ -10,6 +10,7 @@ Magic words in the message text:
     SLOW     stream slowly so the test can interrupt mid-turn
     CONTROL  send a control_request first and report the host's answer ("got <subtype>")
     BIG      print a ~3 MB line before the reply
+    REVIEW_B choose the proposed app spelling in a review session
     CRASH    write to stderr and exit with status 3
 
 A control_request "interrupt" stops the running turn (control_response success, then a result with
@@ -126,6 +127,8 @@ def run_turn(text, has_image):
             pending.append(msg)
 
     reply = 'say "%s%s"\ndone' % (reply_first, " +image" if has_image else "")
+    if "REVIEW_B" in text and not has_image and model_from_args() == "sonnet":
+        reply = "B"
     if "SLOW" in text:
         reply = "".join('say "step %d"\n' % i for i in range(40)) + "done"
 

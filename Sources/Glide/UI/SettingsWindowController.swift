@@ -128,9 +128,10 @@ private struct SettingsView: View {
     private var form: some View {
         Form {
             providerSection
-            if settings.apiPreset == nil { claudeSection }
+            if settings.apiPreset == nil || (settings.correction.enabled && settings.correction.providerID == AppSettings.claudeProviderID) { claudeSection }
             behaviorSection
             voiceSection
+            CorrectionSection(settings: settings)
             Section("Shortcut") {
                 Picker("Open Glide", selection: $settings.hotKey) {
                     ForEach(HotKeyPreset.allCases) { Text($0.displayName).tag($0) }

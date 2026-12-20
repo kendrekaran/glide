@@ -53,6 +53,13 @@ final class ClaudeSessionTests: XCTestCase {
 
     // MARK: Tests
 
+    func testVoiceReviewUsesTheSelectedModelAndNoImage() async throws {
+        let request = try XCTUnwrap(VoiceCorrection(text: "Open fig ma", apple: "Open fig ma",
+                                                    aliases: "fig ma → Figma", instructions: "REVIEW_B"))
+        let reply = await request.reviewClaude(model: "sonnet", override: Self.fakeCLI)
+        XCTAssertEqual(reply, "Open Figma")
+    }
+
     func testSpawnAndOrderedStreaming() async throws {
         let session = makeSession(prewarm: false)
         XCTAssertFalse(session.isRunning)

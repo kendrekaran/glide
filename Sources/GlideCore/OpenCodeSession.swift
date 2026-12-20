@@ -70,7 +70,10 @@ public final class OpenCodeSession: ClaudeSessioning {
         var durationMs: Int { HTTPModelSession.milliseconds(startedAt.duration(to: .now)) }
     }
 
-    public init(configProvider: @escaping @MainActor () -> HTTPModelConfig?) {
+    private let standalone: Bool
+
+    public init(standalone: Bool = false, configProvider: @escaping @MainActor () -> HTTPModelConfig?) {
+        self.standalone = standalone
         self.configProvider = configProvider
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
@@ -180,11 +183,12 @@ public final class OpenCodeSession: ClaudeSessioning {
         generation += 1
         let gen = generation
         let prompt = currentAgentPrompt()
+        let standalone = self.standalone
         let owner = WeakOwner(self)
         launchTask = Task { [weak self] in
             do {
                 guard let executable = await OpenCodeCLI.resolve() else { throw OpenCodeError.notInstalled }
-                let server = try await OpenCodeServerProcess.launch(executable: executable, agentPrompt: prompt) { detail in
+                let server = try await OpenCodeServerProcess.launch(executable: executable, agentPrompt: prompt, standalone: standalone) { detail in
                     Task { @MainActor in owner.value?.serverExited(generation: gen, detail: detail) }
                 }
                 guard let self, self.generation == gen else {
@@ -554,7 +558,7 @@ public final class OpenCodeSession: ClaudeSessioning {
         probe.systemPrompt = "Reply with exactly the word: done"
         probe.exampleUser = ""
         probe.exampleReply = ""
-        let session = OpenCodeSession(configProvider: { probe })
+        let session = OpenCodeSession(standalone: true, configProvider: { probe })
         let started = ContinuousClock.now
         var firstToken: Int?
         let result: TurnResult? = await withCheckedContinuation { continuation in
