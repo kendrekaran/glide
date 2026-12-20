@@ -85,6 +85,9 @@ final class SpeechListener: SpeechListening {
         static let voiceHoldWindow: TimeInterval = 0.25
         /// Longest a commit is held for audible speech, so steady background noise can't block it.
         static let maxCommitHold: TimeInterval = 1.2
+        /// Longest wait for SpeechAnalyzer's model after `SFSpeechRecognizer` stopped. Past it, listening stops
+        /// and the model keeps downloading for next time.
+        static let analyzerWaitLimit: Duration = .seconds(3)
     }
 
     private let settings: AppSettings
@@ -114,6 +117,11 @@ final class SpeechListener: SpeechListening {
 
     private var commitTimer: Task<Void, Never>?
     private var engineRestartTimer: Task<Void, Never>?
+    /// Waits for SpeechAnalyzer after `SFSpeechRecognizer` stopped.
+    private var analyzerWait: Task<Void, Never>?
+    private var analyzerWaitTimer: Task<Void, Never>?
+    /// Why each engine stopped since listening started. Glide doesn't go back to these.
+    private var stoppedEngines: [SpeechEngine: String] = [:]
 
     init(settings: AppSettings, voiceModel: VoiceModelStore) {
         self.settings = settings
@@ -183,9 +191,12 @@ final class SpeechListener: SpeechListening {
         guard isListening else { return }
         isListening = false
 
-        for timer in [commitTimer, engineRestartTimer] { timer?.cancel() }
+        for timer in [commitTimer, engineRestartTimer, analyzerWait, analyzerWaitTimer] { timer?.cancel() }
         commitTimer = nil
         engineRestartTimer = nil
+        analyzerWait = nil
+        analyzerWaitTimer = nil
+        stoppedEngines = [:]
 
         if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
         configurationObserver = nil
@@ -246,24 +257,106 @@ final class SpeechListener: SpeechListening {
 
     private func connect(_ recognizer: LiveSpeechEngine) {
         recognizer.onText = { [weak self] text in self?.recognized(text) }
-        recognizer.onFailure = { [weak self] message in self?.recognizerFailed(message) }
+        // Ignore a failure from an engine that was already swapped out.
+        recognizer.onFailure = { [weak self, weak recognizer] message in
+            guard let self, let recognizer, self.recognizer === recognizer else { return }
+            self.recognizerFailed(message)
+        }
         if let audioSink { recognizer.attach(audioSink) }
     }
 
-    /// SpeechAnalyzer stopped: carry on with `SFSpeechRecognizer` (keeping the words heard so far) if
-    /// there is one, else stop listening.
+    /// The engine stopped. Use another one and keep the words heard so far, or stop listening.
+    /// `SpeechEngineSwitch` decides which.
     private func recognizerFailed(_ message: String) {
-        guard isListening else { return }
+        guard isListening, let stoppedEngine = recognizer else { return }
         log.error("Live recognition failed: \(message, privacy: .public)")
-        guard !(recognizer is LegacySpeechEngine),
-              let fallback = try? LegacySpeechEngine.makeRecognizer(locale: settings.speechLocale) else {
-            fail(with: message)
+        let engine: SpeechEngine = stoppedEngine is LegacySpeechEngine ? .legacy : .analyzer
+        let fallback = engine == .legacy || stoppedEngines[.legacy] != nil
+            ? nil : try? LegacySpeechEngine.makeRecognizer(locale: settings.speechLocale)
+        var available: Set<SpeechEngine> = []
+        if Self.hasAnalyzer { available.insert(.analyzer) }
+        if fallback != nil { available.insert(.legacy) }
+        let next = SpeechEngineSwitch.next(after: engine, stoppedWith: message, stoppedBefore: stoppedEngines,
+                                           available: available)
+        stoppedEngines[engine] = message
+        switch next {
+        case .use(.legacy):
+            guard let fallback else {
+                fail(with: message)
+                return
+            }
+            stoppedEngine.end()
+            let replacement = LegacySpeechEngine(recognizer: fallback, carriedText: uncommittedText)
+            recognizer = replacement
+            connect(replacement)
+        case .use(.analyzer):
+            switchToAnalyzer(legacyReason: message)
+        case .stop(let reason):
+            fail(with: reason)
+        }
+    }
+
+    /// True on macOS 26 and later, when built with Swift 6.2 or later.
+    private static var hasAnalyzer: Bool {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) { return true }
+        #endif
+        return false
+    }
+
+    /// `SFSpeechRecognizer` stopped (say, because Siri and Dictation are off). Wait for SpeechAnalyzer's
+    /// model, then keep listening with it. SpeechAnalyzer doesn't need Dictation, and its model is often
+    /// already on the Mac, so the wait is short. The words heard so far are sent first, because
+    /// SpeechAnalyzer starts with none.
+    private func switchToAnalyzer(legacyReason: String) {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            recognizer?.end()
+            recognizer = nil
+            commitTimer?.cancel()
+            commitUncommittedText()
+            onLevel?(0)
+            let token = startToken
+            let locale = settings.speechLocale
+            let log = self.log
+            analyzerWaitTimer = Task { [weak self] in
+                try? await Task.sleep(for: Tuning.analyzerWaitLimit)
+                guard !Task.isCancelled else { return }
+                let language = Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
+                self?.fail(with: Self.message(for: SpeechListenerError.recognizerUnavailable(language: language)))
+            }
+            analyzerWait = Task { [weak self] in
+                let analyzer: AnalyzerSpeechEngine?
+                let analyzerError: String?
+                do {
+                    analyzer = try await AnalyzerSpeechEngine.make(locale: locale, waitForModel: true)
+                    analyzerError = nil
+                } catch {
+                    log.error("SpeechAnalyzer couldn't start: \(error.localizedDescription, privacy: .public)")
+                    analyzer = nil
+                    analyzerError = Self.message(for: error)
+                }
+                guard let self, !Task.isCancelled, token == self.startToken, self.isListening, self.recognizer == nil else {
+                    analyzer?.end()
+                    return
+                }
+                self.analyzerWait = nil
+                self.analyzerWaitTimer?.cancel()
+                self.analyzerWaitTimer = nil
+                guard let analyzer else {
+                    // SpeechAnalyzer's reason says what to do (like going online), so it wins when it gives one.
+                    self.fail(with: analyzerError ?? legacyReason)
+                    return
+                }
+                log.info("Switched to SpeechAnalyzer after SFSpeechRecognizer stopped")
+                self.recognizer = analyzer
+                self.recorder?.restart()
+                self.connect(analyzer)
+            }
             return
         }
-        recognizer?.end()
-        let replacement = LegacySpeechEngine(recognizer: fallback, carriedText: uncommittedText)
-        recognizer = replacement
-        connect(replacement)
+        #endif
+        fail(with: legacyReason)
     }
 
     /// Installs the input tap (with a fresh sink) and starts the engine.
@@ -438,7 +531,7 @@ final class SpeechListener: SpeechListening {
     }
 
     private func deliverLevel(_ level: Float) {
-        guard isListening else { return }
+        guard isListening, recognizer != nil else { return }
         onLevel?(level)
     }
 

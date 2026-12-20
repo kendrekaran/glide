@@ -189,6 +189,64 @@ final class VoiceTranscriptionTests: XCTestCase {
         XCTAssertEqual(VoiceAccuracy.appleOnly.displayName, "Apple only")
     }
 
+    // MARK: Engine switch
+
+    private let dictationOff = "Siri and Dictation are disabled"
+    private let analyzerBroke = "Audio format changed"
+
+    func testLegacyStoppingSwitchesToAnalyzer() {
+        let next = SpeechEngineSwitch.next(after: .legacy, stoppedWith: dictationOff, stoppedBefore: [:],
+                                           available: [.analyzer, .legacy])
+        XCTAssertEqual(next, .use(.analyzer))
+    }
+
+    func testAnalyzerStoppingSwitchesToLegacy() {
+        let next = SpeechEngineSwitch.next(after: .analyzer, stoppedWith: analyzerBroke, stoppedBefore: [:],
+                                           available: [.analyzer, .legacy])
+        XCTAssertEqual(next, .use(.legacy))
+    }
+
+    func testStopsWithItsOwnReasonWhenNoOtherEngineWorks() {
+        // An empty set is macOS 14 and 15 after SFSpeechRecognizer stops: no SpeechAnalyzer there.
+        for engine in SpeechEngine.allCases {
+            for available: Set<SpeechEngine> in [[engine], []] {
+                let next = SpeechEngineSwitch.next(after: engine, stoppedWith: dictationOff, stoppedBefore: [:],
+                                                   available: available)
+                XCTAssertEqual(next, .stop(dictationOff), "\(engine), available: \(available)")
+            }
+        }
+    }
+
+    func testStopsWithSpeechAnalyzersReasonOnceBothStopped() {
+        let legacyLast = SpeechEngineSwitch.next(after: .legacy, stoppedWith: dictationOff,
+                                                 stoppedBefore: [.analyzer: analyzerBroke],
+                                                 available: [.analyzer, .legacy])
+        XCTAssertEqual(legacyLast, .stop(analyzerBroke))
+        let analyzerLast = SpeechEngineSwitch.next(after: .analyzer, stoppedWith: analyzerBroke,
+                                                   stoppedBefore: [.legacy: dictationOff],
+                                                   available: [.analyzer, .legacy])
+        XCTAssertEqual(analyzerLast, .stop(analyzerBroke))
+    }
+
+    func testEachEngineGetsOneTry() {
+        // Every engine keeps failing: listening tries each engine once, then stops.
+        for first in SpeechEngine.allCases {
+            var stopped: [SpeechEngine: String] = [:]
+            var engine = first
+            var tries = 1
+            while case .use(let nextEngine) = SpeechEngineSwitch.next(
+                after: engine, stoppedWith: "\(engine) stopped", stoppedBefore: stopped,
+                available: Set(SpeechEngine.allCases)) {
+                stopped[engine] = "\(engine) stopped"
+                engine = nextEngine
+                tries += 1
+                XCTAssertLessThanOrEqual(tries, SpeechEngine.allCases.count, "starting with \(first)")
+                if tries > SpeechEngine.allCases.count { break }
+            }
+            XCTAssertEqual(tries, SpeechEngine.allCases.count, "starting with \(first)")
+        }
+    }
+
     // MARK: Deadline
 
     func testFirstResultReturnsAFastValue() async {

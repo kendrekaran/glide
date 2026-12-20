@@ -76,6 +76,7 @@ final class AnalyzerSpeechEngine: LiveSpeechEngine {
         @unknown default:
             return nil
         }
+        guard !Task.isCancelled else { return nil }
 
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [probe]) else { return nil }
         let (stream, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self, bufferingPolicy: .unbounded)
