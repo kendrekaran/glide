@@ -8,7 +8,8 @@ import Foundation
 /// app, where Return sends. Right before a Return or Space, the executor checks again what it would
 /// press live (`LiveKeyCheck`).
 ///
-/// Labels are matched in English only; this backs up the model's own `confirm`, it doesn't replace it.
+/// Labels are matched in English here and in Chinese by `ChineseRisk`; this backs up the model's own
+/// `confirm`, it doesn't replace it.
 ///
 /// A model-written `confirm` right before the risky command waives the gate's own question only when
 /// it names the same step (see `covers`): otherwise an injected `confirm "Open settings?"` followed by
@@ -86,7 +87,7 @@ enum RiskGate {
                     return RiskQuestion(text: "Press Return in \(appName)? It sends the message.", waiverWords: ["send"])
                 }
             }
-            let inMail = openedApp.map { normalizedAppName($0) == "mail" } ?? (screen?.bundleID == "com.apple.mail")
+            let inMail = openedApp.map { ["mail", "郵件", "邮件"].contains(normalizedAppName($0)) } ?? (screen?.bundleID == "com.apple.mail")
             if inMail, combos.contains(where: { $0.key == "d" && Set($0.modifiers) == [.command, .shift] }) {
                 return RiskQuestion(text: "Send the message (⇧⌘D)?", waiverWords: ["send"])
             }
@@ -106,11 +107,17 @@ enum RiskGate {
     /// apps put in a button's accessible name are left out: a parenthesized or bracketed part and anything
     /// from a modifier glyph on ("Send (⌘Enter)" needs only "send").
     static func waiverWords(_ label: String) -> Set<String> {
+        let core = labelCore(label)
+        let needed = Set(words(core)).subtracting(waiverStopwords)
+        return needed.isEmpty ? Set(words(label)).subtracting(waiverStopwords) : needed
+    }
+
+    /// `label` without invisible characters, bracketed hints and shortcuts.
+    private static func labelCore(_ label: String) -> String {
         var core = String(String.UnicodeScalarView(label.unicodeScalars.filter { $0.properties.generalCategory != .format }))
         core = core.replacingOccurrences(of: #"\([^)]*\)|\[[^\]]*\]"#, with: " ", options: .regularExpression)
         if let glyph = core.firstIndex(where: { "⌘⌥⇧⌃".contains($0) }) { core = String(core[..<glyph]) }
-        let needed = Set(words(core)).subtracting(waiverStopwords)
-        return needed.isEmpty ? Set(words(label)).subtracting(waiverStopwords) : needed
+        return core
     }
 
     /// Whether a model-written `confirm` names the same step as the gate's question, so asking again
@@ -118,7 +125,9 @@ enum RiskGate {
     /// so this matches the target's own words rather than synonyms ("Remove this notification?" does
     /// not cover "Delete account", and "Delete the draft?" doesn't either).
     static func covers(_ confirmText: String, _ question: RiskQuestion) -> Bool {
-        !question.waiverWords.isEmpty && Set(words(confirmText)).isSuperset(of: question.waiverWords)
+        guard !question.waiverWords.isEmpty else { return false }
+        let said = Set(words(confirmText))
+        return question.waiverWords.allSatisfy { said.contains($0) || ChineseRisk.confirm(confirmText, says: $0) }
     }
 
     // MARK: Buttons
@@ -161,7 +170,8 @@ enum RiskGate {
         guard committingRoles.contains(element.role), !element.isTextInput else { return nil }
         let words = words(element.label)
         // Short labels only: a long link text that merely mentions "delete" is not a Delete button.
-        guard !words.isEmpty, words.count <= 4, riskyPhrases.contains(where: { words.starts(with: $0) }) else { return nil }
+        let isRisky = words.count <= 4 && riskyPhrases.contains(where: { words.starts(with: $0) })
+        guard isRisky || ChineseRisk.actionVerb(in: labelCore(element.label)) != nil else { return nil }
         return ObservationFormatter.clean(element.label, max: 40)
     }
 
@@ -197,6 +207,7 @@ enum RiskGate {
     /// a label starting with a confirm word, or a short label with a destructive or outward verb. "Save",
     /// "Stop", "Skip" or "Show Details" don't; "Cancel", "Keep Both" or "Don't Delete" back out.
     static func acceptsDialogWarning(_ label: String) -> Bool {
+        if ChineseRisk.acceptsDialogWarning(label) { return true }
         let words = words(label)
         guard !words.isEmpty, !backOutPhrases.contains(where: { words.starts(with: $0) }) else { return false }
         if confirmLabels.contains(words.joined(separator: " ")) { return true }
@@ -211,7 +222,7 @@ enum RiskGate {
         let warns = warningPhrases.contains { phrase in
             lowered.range(of: "\\b" + NSRegularExpression.escapedPattern(for: phrase) + "\\b", options: .regularExpression) != nil
         }
-        return warns ? cleaned.truncatedForDisplay(60) : nil
+        return warns || ChineseRisk.warns(cleaned) ? cleaned.truncatedForDisplay(60) : nil
     }
 
     /// The warning a click on `element` would accept, or nil.
@@ -227,7 +238,8 @@ enum RiskGate {
         if let dialog = element.dialog {
             return acceptsDialogWarning(element.label) ? warning(in: dialog) : nil
         }
-        guard let screen, confirmLabels.contains(words(element.label).joined(separator: " ")) else { return nil }
+        guard let screen, confirmLabels.contains(words(element.label).joined(separator: " "))
+                || ChineseRisk.isConfirmLabel(element.label) else { return nil }
         let texts = screen.elements.filter { $0.role == "AXStaticText" || $0.role == "AXHeading" }
             .map { [$0.label, $0.value ?? ""].joined(separator: " ") }
             + [screen.windowTitle ?? ""]
@@ -241,7 +253,7 @@ enum RiskGate {
 
     static func isTrash(_ label: String) -> Bool {
         let w = words(label)
-        return w.contains("trash") || w.contains("bin") || w.contains("delete")
+        return w.contains("trash") || w.contains("bin") || w.contains("delete") || ChineseRisk.isTrash(label)
     }
 
     // MARK: Shell commands
@@ -278,7 +290,7 @@ enum RiskGate {
 
     private static let messagingAppNames: Set<String> = [
         "messages", "slack", "discord", "whatsapp", "telegram", "microsoft teams", "teams", "signal",
-        "messenger", "line", "wechat", "skype",
+        "messenger", "line", "wechat", "skype", "訊息", "信息", "微信",
     ]
 
     static func isMessagingApp(screen: ScreenObservation?, openedApp: String?) -> Bool {
@@ -308,6 +320,8 @@ public enum ElementCheck {
         let oldRisky = RiskGate.riskyLabel(UIElementInfo(id: 0, role: role, label: old, frame: .zero)) != nil
         let newRisky = RiskGate.riskyLabel(UIElementInfo(id: 0, role: role, label: new, frame: .zero)) != nil
         if oldRisky != newRisky { return true }
+        // Chinese labels are one "word": compare what they do ("傳送" and "傳送訊息" are the same step).
+        if let oldVerb = ChineseRisk.actionVerb(in: old), let newVerb = ChineseRisk.actionVerb(in: new) { return oldVerb != newVerb }
         return oldRisky && newRisky && oldWords.first != newWords.first
     }
 }

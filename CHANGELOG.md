@@ -17,6 +17,7 @@ All notable changes to Glide are listed here. The format follows [Keep a Changel
 - Instant commands: "open Safari", "go to github.com", "new tab", "scroll down" and similar requests run without a model call (Settings > Run simple requests instantly).
 - App notes: tips for common apps in what the model sees, plus your own in `AppNotes.json`.
 - Progress checks: the model is told when its commands changed nothing, and a task that repeats the same commands without effect stops.
+- The risk gate reads Chinese labels and dialogs too, Traditional and Simplified: 傳送, 立即購買, 永久刪除, or 好 in a dialog that warns about deleting. Negated or past ones (取消傳送, 已刪除) don't ask.
 - Settings has a Done button, and Escape closes it.
 - A redesigned command bar. At rest it is a small "Ask Glide" capsule at the top of the screen with a microphone button; it grows downward for typing, voice, work in progress, steering, confirmations, errors and the conversation. It follows the system's light or dark appearance and respects Reduce Motion.
 - The bar can be dragged to the left, center or right of the top of the screen, and remembers where it was put.
