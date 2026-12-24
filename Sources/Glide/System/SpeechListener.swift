@@ -79,6 +79,11 @@ final class SpeechListener: SpeechListening {
     private enum Tuning {
         static let engineRestartAttempts = 4
         static let engineRestartDelay: Duration = .milliseconds(300)
+        /// How often to check that the engine still delivers audio.
+        static let watchInterval: Duration = .milliseconds(300)
+        /// No audio for this long means the engine is stuck. AirPods took up to 2.7 s to deliver the first.
+        static let longestSilentEngine: TimeInterval = 4
+        static let watchdogRestarts = 4
         /// Lower bound for the commit pause, whatever the setting says.
         static let minimumCommitPause: TimeInterval = 0.25
         /// Speech energy this recent means the user is mid-word and the recognizer hasn't caught up.
@@ -90,7 +95,9 @@ final class SpeechListener: SpeechListening {
     private let settings: AppSettings
     private let voiceModel: VoiceModelStore
     private let log = Logger(subsystem: "app.glide", category: "speech")
-    private let engine = AVAudioEngine()
+    /// A new one for every session: an engine keeps the format of the input device it first saw, and fails to
+    /// start (-10868) when that changed while it was stopped, as when AirPods take over from the Mac's microphone.
+    private var engine = AVAudioEngine()
 
     private var recognizer: LiveSpeechEngine?
     private var audioSink: SpeechAudioSink?
@@ -114,6 +121,8 @@ final class SpeechListener: SpeechListening {
 
     private var commitTimer: Task<Void, Never>?
     private var engineRestartTimer: Task<Void, Never>?
+    private var engineWatchdog: Task<Void, Never>?
+    private var lastAudioUptime: TimeInterval = 0
 
     init(settings: AppSettings, voiceModel: VoiceModelStore) {
         self.settings = settings
@@ -160,21 +169,22 @@ final class SpeechListener: SpeechListening {
         self.recorder = recorder
         self.modelLanguage = modelLanguage
         do {
-            try startAudioEngine()
+            try await openMicrophone(token: token)
         } catch {
             recognizer.end()
-            self.recorder = nil
+            if token == startToken { self.recorder = nil }
             throw error
+        }
+        guard token == startToken, !isListening else {
+            recognizer.end()
+            return
         }
         recorder?.restart()
 
         self.recognizer = recognizer
         isListening = true
-        configurationObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.restartAudioEngine(attempt: 1) }
-        }
+        observeConfigurationChanges()
+        watchEngine()
         connect(recognizer)
     }
 
@@ -183,9 +193,10 @@ final class SpeechListener: SpeechListening {
         guard isListening else { return }
         isListening = false
 
-        for timer in [commitTimer, engineRestartTimer] { timer?.cancel() }
+        for timer in [commitTimer, engineRestartTimer, engineWatchdog] { timer?.cancel() }
         commitTimer = nil
         engineRestartTimer = nil
+        engineWatchdog = nil
 
         if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
         configurationObserver = nil
@@ -266,6 +277,68 @@ final class SpeechListener: SpeechListening {
         connect(replacement)
     }
 
+    /// Starts a new audio engine. Right after a device change the first try can fail, so it tries again
+    /// shortly. Returns without a running engine if `stop()` or another `start()` came in between.
+    private func openMicrophone(token: Int) async throws {
+        for attempt in 1... {
+            engine = AVAudioEngine()
+            do {
+                try startAudioEngine()
+                return
+            } catch {
+                log.error("Voice: microphone start \(attempt, privacy: .public) failed: \(Self.message(for: error), privacy: .public)")
+                guard attempt < Tuning.engineRestartAttempts else { throw error }
+            }
+            try? await Task.sleep(for: Tuning.engineRestartDelay)
+            guard token == startToken, !isListening else { return }
+        }
+    }
+
+    private func observeConfigurationChanges() {
+        if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartAudioEngine(attempt: 1) }
+        }
+    }
+
+    /// Starts a new engine when this one stopped or delivers no audio. A device change while the engine is
+    /// starting can stop it before the observer is in place, and Glide then looked like it was listening.
+    private func watchEngine() {
+        engineWatchdog?.cancel()
+        lastAudioUptime = ProcessInfo.processInfo.systemUptime
+        engineWatchdog = Task { [weak self] in
+            var stoppedChecks = 0, restarts = 0
+            while true {
+                try? await Task.sleep(for: Tuning.watchInterval)
+                guard !Task.isCancelled, let self, self.isListening else { return }
+                guard self.engineRestartTimer == nil else { stoppedChecks = 0; continue }
+                stoppedChecks = self.engine.isRunning ? 0 : stoppedChecks + 1
+                let isSilent = ProcessInfo.processInfo.systemUptime - self.lastAudioUptime > Tuning.longestSilentEngine
+                // Twice in a row: right after a change the notification may still be on its way.
+                guard stoppedChecks >= 2 || isSilent else { continue }
+                guard restarts < Tuning.watchdogRestarts else {
+                    self.fail(with: Self.message(for: SpeechListenerError.audioEngineFailed("no audio is arriving from it")))
+                    return
+                }
+                restarts += 1
+                stoppedChecks = 0
+                self.lastAudioUptime = ProcessInfo.processInfo.systemUptime
+                self.log.error("Voice: no audio from the microphone, restarting it (\(restarts, privacy: .public))")
+                self.replaceEngine()
+                self.restartAudioEngine(attempt: 1)
+            }
+        }
+    }
+
+    private func replaceEngine() {
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+        engine = AVAudioEngine()
+        observeConfigurationChanges()
+    }
+
     /// Installs the input tap (with a fresh sink) and starts the engine.
     private func startAudioEngine() throws {
         let input = engine.inputNode
@@ -307,6 +380,7 @@ final class SpeechListener: SpeechListening {
                 return
             }
             // Right after a route change the new device can briefly report no format; retry shortly.
+            replaceEngine()
             engineRestartTimer = Task { [weak self] in
                 try? await Task.sleep(for: Tuning.engineRestartDelay)
                 guard !Task.isCancelled else { return }
@@ -439,6 +513,7 @@ final class SpeechListener: SpeechListening {
 
     private func deliverLevel(_ level: Float) {
         guard isListening else { return }
+        lastAudioUptime = ProcessInfo.processInfo.systemUptime
         onLevel?(level)
     }
 

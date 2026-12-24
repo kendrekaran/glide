@@ -59,6 +59,7 @@ All notable changes to Glide are listed here. The format follows [Keep a Changel
 
 ### Fixed
 
+- Voice: the microphone failed to start (error -10868) after the input device changed, for example from the Mac's microphone to AirPods, until Glide was restarted. Each session now uses a new audio engine, a failed start is tried again, and an engine that stops by itself is restarted.
 - The command bar cut its conversation, error messages included, down to a one-pixel sliver. Errors now show in full, with Try Again and Settings… buttons.
 - Invisible characters (zero-width spaces, direction marks) in on-screen labels could hide a Send or Delete button from the risk gate. They are now removed.
 - An approved `confirm` with unrelated text could cover a risky click that followed it (for example a `confirm "Open settings?"` before a click on "Delete account").
