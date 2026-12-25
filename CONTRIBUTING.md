@@ -62,7 +62,7 @@ Add or update tests for every behavior change in GlideCore. App-side changes (pe
 
 ## Testing with real providers
 
-Tests must never call real APIs. To try a provider by hand, use the app or the debug modes. Keys come from the Keychain (save them in Settings) or from `GLIDE_<PRESET>_API_KEY` for one process (preset id in capitals, `-` replaced by `_`, for example `GLIDE_CUSTOM_OPENAI_API_KEY`). Model ids are `haiku`, `sonnet`, `opus` or `<provider id>/<model>`. `--dry-run`, `--run-task` and `--bench` without a list use the model selected in Settings unless you pass `--model <id>`; `--base-url <url>` points an API model at another server for that run and sends the provider's key there.
+Tests must never call real APIs. To try a provider by hand, use the app or the debug modes. Keys come from the Keychain (save them in Settings) or from `GLIDE_<PRESET>_API_KEY` for one process (preset id in capitals, `-` replaced by `_`, for example `GLIDE_CUSTOM_OPENAI_API_KEY`). Model ids are `haiku`, `sonnet`, `opus`, `fable` or `<provider id>/<model>`. `--dry-run`, `--run-task` and `--bench` without a list use the model selected in Settings unless you pass `--model <id>`; `--base-url <url>` points an API model at another server for that run and sends the provider's key there.
 
 ```sh
 swift run Glide --version

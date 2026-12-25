@@ -1,7 +1,7 @@
 import AppKit
 import GlideCore
 
-/// `Glide --bench [haiku,sonnet,opus,<preset>/<model>,…] [--base-url <url>]`: measures real model
+/// `Glide --bench [haiku,sonnet,opus,fable,<preset>/<model>,…] [--base-url <url>]`: measures real model
 /// latency with the exact setup Glide uses (the Claude Code CLI, or the HTTP backend for API models),
 /// on a canned screen. Prints a small table and exits. `--base-url` replaces the provider's base URL for
 /// every API model in the run (e.g. a self-hosted server).

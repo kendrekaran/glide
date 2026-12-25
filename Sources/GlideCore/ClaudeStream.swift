@@ -228,7 +228,7 @@ public enum ClaudeStreamEncoder {
 /// Everything needed to launch the Claude Code CLI as Glide's model backend.
 public struct ClaudeLaunchConfig: Sendable, Equatable {
     public var executablePath: String
-    /// "haiku", "sonnet", "opus" or a full model id.
+    /// "haiku", "sonnet", "opus", "fable" or a full model id.
     public var model: String
     /// "low", "medium", "high", "xhigh", "max".
     public var effort: String
