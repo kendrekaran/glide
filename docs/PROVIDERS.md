@@ -56,7 +56,7 @@ Not an API preset: Glide starts your local `claude` CLI and talks to it over std
 
 1. Install Claude Code and run `claude` in Terminal once to sign in.
 2. Check that `claude -p "say hi"` prints a reply.
-3. In Glide Settings, pick Claude Code. Choose Fastest (Haiku 5.5), Balanced (Sonnet 5.5) or Smartest (Opus 5.5).
+3. In Glide Settings, pick Claude Code. Choose Fastest (Haiku 5.5), Balanced (Sonnet 5.6) or Smartest (Opus 5.6). Claude Code picks the newest version of each, so keep it up to date (`claude update`).
 
 Glide looks for the binary in `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin` and your `PATH`, and asks a login shell as a last resort. If it lives elsewhere, pick Claude Code as the provider and set Settings > Claude Code CLI > CLI path (the section only appears while Claude Code is selected). Apps opened from Finder don't see variables exported in your shell profile, so `ANTHROPIC_API_KEY` set there won't reach the CLI; signing in is the reliable route.
 

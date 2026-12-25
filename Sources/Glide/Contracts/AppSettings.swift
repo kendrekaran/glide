@@ -65,11 +65,12 @@ struct ModelChoice: Identifiable, Hashable {
     let name: String
     let detail: String
 
-    /// Models run by the local Claude Code CLI (your Claude subscription).
+    /// Models run by the local Claude Code CLI (your Claude subscription). The ids are the CLI's aliases,
+    /// which it resolves to the newest model of each family, so only these labels carry a version.
     static let claude: [ModelChoice] = [
-        ModelChoice(id: "haiku", name: "Fastest", detail: "Claude Haiku 5.5 — lowest latency"),
-        ModelChoice(id: "sonnet", name: "Balanced", detail: "Claude Sonnet 5.5 — smarter, still quick"),
-        ModelChoice(id: "opus", name: "Smartest", detail: "Claude Opus 5.5 — best for hard tasks"),
+        ModelChoice(id: "haiku", name: "Fastest", detail: "Claude Haiku 5.5: lowest latency"),
+        ModelChoice(id: "sonnet", name: "Balanced", detail: "Claude Sonnet 5.6: smarter, still quick"),
+        ModelChoice(id: "opus", name: "Smartest", detail: "Claude Opus 5.6: best for hard tasks"),
     ]
 
     /// API models with a friendlier name than their model id.
@@ -95,14 +96,14 @@ struct ModelChoice: Identifiable, Hashable {
         return ModelChoice(id: id, name: id, detail: id)
     }
 
-    /// The text of the model's menu item: "Fastest — Claude Haiku 5.5" for Claude Code, the friendly name
+    /// The text of the model's menu item: "Fastest: Claude Haiku 5.5" for Claude Code, the friendly name
     /// or the full model id for API models (they are listed under their provider).
     var menuTitle: String {
         if ModelChoice.apiPreset(for: id) != nil {
             return ModelChoice.friendly.contains(self) ? name : ModelChoice.apiModel(for: id)
         }
-        let model = detail.components(separatedBy: " — ").first ?? detail
-        return model == name ? name : "\(name) — \(model)"
+        let model = detail.components(separatedBy: ": ").first ?? detail
+        return model == name ? name : "\(name): \(model)"
     }
 
     /// The API provider for a model id like "minimax/DeepSeek-Flash"; nil for Claude Code models.

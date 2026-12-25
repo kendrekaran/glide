@@ -36,6 +36,7 @@ All notable changes to Glide are listed here. The format follows [Keep a Changel
 
 ### Changed
 
+- The Claude Code model list names the versions Claude Code runs today: Haiku 5.5, Sonnet 5.6 and Opus 5.6.
 - The screenshot's long edge is capped at the screenshot width, so a portrait display no longer gets a picture taller than wide.
 - Live words come from Apple's SpeechAnalyzer and SpeechTranscriber on macOS 26 and later: on device, with no one-minute limit per recognition task, and a fresh analyzer for each utterance. Glide downloads the language's model through the system if it is missing (and uses the older recognizer until it is there). `SFSpeechRecognizer` is still used on macOS 14 and 15, when SpeechAnalyzer doesn't support the language, and if it fails mid-session.
 - Building Glide needs Swift 6.0 (Xcode 16) or later, for FluidAudio; Swift 6.2 (Xcode 26) or later for the SpeechAnalyzer engine.
