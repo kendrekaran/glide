@@ -109,7 +109,7 @@ The panel never takes the keyboard on its own: a confirmation card appears witho
 
 ## Sessions and backends
 
-`AgentController` talks to one `ClaudeSessioning`. The app gives it a `ModelSessionRouter` (`Sources/Glide/App/ModelSessionRouter.swift`), which forwards to the backend of the selected model and creates only the backend in use. Model ids without a provider prefix (`haiku`, `sonnet`, `opus`, `fable`) go to Claude Code; ids of the form `<preset>/<model>` go to the HTTP backend with that preset.
+`AgentController` talks to one `ClaudeSessioning`. The app gives it a `ModelSessionRouter` (`Sources/Glide/App/ModelSessionRouter.swift`), which forwards to the backend of the selected model and creates only the backend in use. Model ids without a provider prefix (`haiku`, `sonnet`, `opus`) go to Claude Code; ids of the form `<preset>/<model>` go to the HTTP backend with that preset.
 
 **ClaudeSession** (`ClaudeSession.swift`, `ClaudeStream.swift`, `ClaudeCLI.swift`) runs the local Claude Code CLI as a long-lived process:
 

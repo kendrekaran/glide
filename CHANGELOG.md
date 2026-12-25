@@ -6,7 +6,6 @@ All notable changes to Glide are listed here. The format follows [Keep a Changel
 
 ### Added
 
-- Claude Fable 5.2 with a Claude subscription: Smartest in the Claude Code model list. Opus is now called Smarter, and the list names the versions Claude Code runs today: Haiku 5.5, Sonnet 5.6, Opus 5.6 and Fable 5.2.
 - Change lists: in the same window, a screen lists only the elements that changed since the last full list the model saw (`changed:`, `added:`, `removed: #ids`), instead of every element again. Element ids now stay the same from look to look while an element stays on screen. The full list still goes out for a new task or instruction, another window, after a failed or refused step, every 8 screens, when the change list would be more than 60% of the full list, and whenever the model might no longer see the earlier full list.
 - Screenshots of a task in one window show only that window, at the same scale: the canvas becomes the front window (0,0 at its top-left corner), so clicks by coordinate still land exactly. A screen with a menu or popover over the window's edge keeps the whole display, and so does a screenshot the model asks for (`look screenshot`), which may need the Dock or a menu bar extra. Turn it off with `defaults write app.glide.mac cropScreenshotsToWindow -bool NO`.
 - `--bench … --frames` measures both on a canned multi-step task (no real screen): message and screenshot sizes, and per-step latency and prompt tokens for each model.
@@ -37,6 +36,7 @@ All notable changes to Glide are listed here. The format follows [Keep a Changel
 
 ### Changed
 
+- The Claude Code model list names the versions Claude Code runs today: Haiku 5.5, Sonnet 5.6 and Opus 5.6.
 - The screenshot's long edge is capped at the screenshot width, so a portrait display no longer gets a picture taller than wide.
 - Live words come from Apple's SpeechAnalyzer and SpeechTranscriber on macOS 26 and later: on device, with no one-minute limit per recognition task, and a fresh analyzer for each utterance. Glide downloads the language's model through the system if it is missing (and uses the older recognizer until it is there). `SFSpeechRecognizer` is still used on macOS 14 and 15, when SpeechAnalyzer doesn't support the language, and if it fails mid-session.
 - Building Glide needs Swift 6.0 (Xcode 16) or later, for FluidAudio; Swift 6.2 (Xcode 26) or later for the SpeechAnalyzer engine.

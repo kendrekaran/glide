@@ -70,8 +70,7 @@ struct ModelChoice: Identifiable, Hashable {
     static let claude: [ModelChoice] = [
         ModelChoice(id: "haiku", name: "Fastest", detail: "Claude Haiku 5.5: lowest latency"),
         ModelChoice(id: "sonnet", name: "Balanced", detail: "Claude Sonnet 5.6: smarter, still quick"),
-        ModelChoice(id: "opus", name: "Smarter", detail: "Claude Opus 5.6: for hard tasks"),
-        ModelChoice(id: "fable", name: "Smartest", detail: "Claude Fable 5.2: most capable, for the hardest tasks"),
+        ModelChoice(id: "opus", name: "Smartest", detail: "Claude Opus 5.6: best for hard tasks"),
     ]
 
     /// API models with a friendlier name than their model id.

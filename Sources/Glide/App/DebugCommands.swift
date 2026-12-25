@@ -8,7 +8,7 @@ struct DebugOptions {
     static let modeFlags = ["--bench", "--list-models", "--dry-run", "--run-task", "--dump-screen", "--panel-snapshot",
                             "--transcribe-bench"]
 
-    /// `--model <id>`: "haiku" / "sonnet" / "opus" / "fable" or "<preset>/<model>" (e.g. "openrouter/moonshotai/kimi-k3").
+    /// `--model <id>`: "haiku" / "sonnet" / "opus" or "<preset>/<model>" (e.g. "openrouter/moonshotai/kimi-k3").
     var modelID: String?
     /// `--base-url <url>`: replaces the provider's base URL for API models.
     var baseURL: URL?

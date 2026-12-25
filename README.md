@@ -191,7 +191,7 @@ Drawings accept a color name or hex value at the end: `circle #4 "here" red`.
 
 - **AI provider**: Claude Code or one of the API and local providers above, with its API key, model, base URL (for custom and local servers), **Refresh models** and **Test connection**. Test connection sends one tiny request and reports the time to the first token, or the same error a real task would show. To remove a saved key, click **Remove key** next to "Saved in your Keychain".
 - **Image input** (API providers): Automatic sends screenshots unless the model is marked text-only; On always sends them, even to a model marked text-only; Off never does.
-- **Model**: for Claude Code, Fastest (Haiku 5.5), Balanced (Sonnet 5.6), Smarter (Opus 5.6) or Smartest (Fable 5.2). The command bar's model menu switches between these and your configured API models.
+- **Model**: for Claude Code, Fastest (Haiku 5.5), Balanced (Sonnet 5.6) or Smartest (Opus 5.6). The command bar's model menu switches between these and your configured API models.
 - **Effort**: how much thinking Claude Code does per turn. Low by default.
 - **Mouse speed**: how quickly the pointer glides before a click, from Instant to Deliberate.
 - **Screenshots**: Auto (when the element list isn't enough, or the model asks), Always or Never, and the screenshot width (1024, 1280 or 1568 pixels).
@@ -351,7 +351,7 @@ The app binary accepts a few flags for testing without the UI. Run them with `sw
 
 The debug modes use the keys saved in the Keychain. An environment variable `GLIDE_<PRESET>_API_KEY` overrides the saved key for that process: `GLIDE_DEEPSEEK_API_KEY`, `GLIDE_KIMI_API_KEY`, `GLIDE_OPENROUTER_API_KEY` and so on, where `<PRESET>` is the provider id in capitals with `-` replaced by `_` (so `custom-openai` becomes `GLIDE_CUSTOM_OPENAI_API_KEY`). The variable is read, never stored. The app reads it in every mode, not only the debug ones: if the app is launched with it set (for example through `launchctl setenv`), it replaces the Keychain key and Settings says so.
 
-Model ids are `haiku`, `sonnet`, `opus` or `fable` for Claude Code, or `<provider id>/<model>` for API models (see [Choose your AI](#choose-your-ai)). `--dry-run`, `--run-task`, and `--bench` without a model list, use the model selected in Settings unless you pass `--model <id>`. `--base-url <url>` points an API model at another server for that run (and sends that provider's key there, so only use servers you trust).
+Model ids are `haiku`, `sonnet` or `opus` for Claude Code, or `<provider id>/<model>` for API models (see [Choose your AI](#choose-your-ai)). `--dry-run`, `--run-task`, and `--bench` without a model list, use the model selected in Settings unless you pass `--model <id>`. `--base-url <url>` points an API model at another server for that run (and sends that provider's key there, so only use servers you trust).
 
 ```sh
 # Print the version.
